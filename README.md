@@ -298,7 +298,7 @@ wrong fixes fail) without spending tokens.
 - [x] Skill bodies half as long with the same eval results (0.5.0)
 - [x] `unity-addressables-audit`: duplicate bundle dependencies, broken keys, path mismatches (0.6.0)
 - [x] `--format github` pull request annotations from every project checker (0.6.0)
-- [x] `godot-scene-builder`: create scenes from a spec through headless Godot (unreleased)
+- [x] `godot-scene-builder`: create scenes from a spec through headless Godot (0.7.0)
 
 **Next up**
 

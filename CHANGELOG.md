@@ -4,7 +4,11 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-06
+
+A scene builder for Godot: `.tscn` scenes written by headless Godot from a JSON spec, with
+every type, property and path checked first.
+godot moves to 0.3.0; the other plugins are unchanged.
 
 ### Added
 - **godot** 0.3.0: `godot-scene-builder` with `build_scene.gd` (#23). Builds `.tscn` scenes
