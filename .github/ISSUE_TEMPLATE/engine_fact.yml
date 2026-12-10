@@ -1,0 +1,47 @@
+name: Wrong engine fact
+description: A skill told your agent something that is wrong or outdated for your engine version.
+labels: ["engine fact"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports are the most useful ones we get: engines change fast and agents repeat
+        whatever the skill says. A link to the official docs or changelog is ideal.
+  - type: input
+    id: skill
+    attributes:
+      label: Skill
+      placeholder: godot4-gdscript
+    validations:
+      required: true
+  - type: input
+    id: engine-version
+    attributes:
+      label: Engine and version
+      placeholder: "Unity 6000.0, Godot 4.4, Unreal 5.5…"
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What the skill says (or what the agent did because of it)
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What is actually true
+      description: Since which version, if it changed.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Link to official docs, release notes or engine source.
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Want to fix it yourself?
+      options:
+        - label: I'd like to open a pull request for this (we'll help if you get stuck)

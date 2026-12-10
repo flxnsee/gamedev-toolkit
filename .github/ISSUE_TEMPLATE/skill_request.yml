@@ -1,0 +1,34 @@
+name: Skill or engine request
+description: Ask for a new skill, a new check in an existing one, or support for another engine.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What goes wrong today?
+      description: What does your agent get wrong, or what do you check by hand that a script could?
+      placeholder: "My agent keeps writing Input.GetKey in projects that use the new Input System…"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should the skill or check do?
+    validations:
+      required: true
+  - type: input
+    id: engine
+    attributes:
+      label: Engine and version
+      placeholder: "Godot 4.4, Unity 6, Bevy 0.15, engine-agnostic…"
+  - type: textarea
+    id: examples
+    attributes:
+      label: Example files or links
+      description: Docs, sample projects or snippets that show the problem.
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Want to build it?
+      options:
+        - label: I'd like to work on this (see CONTRIBUTING.md, and we'll help with the design)
