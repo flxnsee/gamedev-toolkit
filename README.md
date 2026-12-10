@@ -8,7 +8,7 @@
 
 [![ci](https://img.shields.io/github/actions/workflow/status/flxnsee/gamedev-toolkit/ci.yml?branch=main&style=flat-square&label=ci&logo=githubactions&logoColor=white)](https://github.com/flxnsee/gamedev-toolkit/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-3fb950?style=flat-square)](LICENSE)
-[![skills: 20](https://img.shields.io/badge/skills-20-8957e5?style=flat-square)](#-skills)
+[![skills: 21](https://img.shields.io/badge/skills-21-8957e5?style=flat-square)](#-skills)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-2ea44f?style=flat-square)](https://agentskills.io/specification)
 [![evals](https://img.shields.io/badge/evals-22%20tasks-d29922?style=flat-square)](evals/)
 
@@ -67,7 +67,7 @@ More options under [Install](#-install).
 
 ## 🧰 Skills
 
-Six plugins, 20 skills. Install only the engines you use. ✅ marks skills that ship a script
+Six plugins, 21 skills. Install only the engines you use. ✅ marks skills that ship a script
 which runs against your project.
 
 <table>
@@ -102,6 +102,7 @@ which runs against your project.
 | --- | --- | :---: |
 | `blender-scene-audit` | N-gons, negative/unapplied scale, missing UVs, non-manifold, tri budgets, missing textures | ✅ |
 | `blender-export-to-engine` | One-command export for Godot (.glb), Unity (.fbx, no -90° rotation), Unreal (.fbx) | ✅ |
+| `blender-collision-from-mesh` | Box, convex hull or per-part hull colliders, named for Unreal/Unity (`UCX_`, `UBX_`) or Godot (`-convcolonly`) | ✅ |
 
 </td>
 </tr>
@@ -219,6 +220,7 @@ scene audit to annotate findings on the affected files and lines.
 - *"Check this Godot project before I export it"*
 - *"My Unity references broke after pulling, find out why"*
 - *"Export the selected Blender objects for Unreal"*
+- *"Give this Blender table simple collision for Godot"*
 - *"Set up Git LFS for this Unreal project"*
 - *"The jump feels floaty, fix it"*
 - *"Why does my game drop to 40 FPS when enemies spawn?"*
@@ -251,7 +253,8 @@ Every skill is checked in CI on **Linux, Windows and macOS**:
   Skills spec (name, description, size, referenced files exist) and the plugin manifests.
 - **Fixture tests:** `tests/` has fixture projects with planted bugs for Godot, Unity, Unreal,
   Roblox and translation files. Each checker must find every one and report nothing on the clean files.
-- **Real Blender:** the scene audit and all four export presets run against a real Blender in CI.
+- **Real Blender:** the scene audit, all four export presets and the collider builder run against a
+  real Blender in CI, which checks the collider names in the exported files.
 - **Real Godot:** the scene builder's examples are built with Godot 4.3 and 4.7 in CI, then
   reloaded and linted.
 - **Evals:** [`evals/`](evals/) measures whether the skills actually help: 22 realistic tasks,
@@ -299,11 +302,12 @@ wrong fixes fail) without spending tokens.
 - [x] `unity-addressables-audit`: duplicate bundle dependencies, broken keys, path mismatches (0.6.0)
 - [x] `--format github` pull request annotations from every project checker (0.6.0)
 - [x] `godot-scene-builder`: create scenes from a spec through headless Godot (0.7.0)
+- [x] `blender-collision-from-mesh`: box, convex and per-part colliders named for each engine (unreleased)
 
 **Next up**
 
 - [ ] `unreal-blueprint-audit` via editor Python
-- [ ] `blender-lod-generator`, `blender-collision-from-mesh`, texture baking presets
+- [ ] `blender-lod-generator`, texture baking presets
 - [ ] `game-save-system`, `game-input-remapping`
 - [ ] Bevy, Defold, Phaser, MonoGame plugins
 

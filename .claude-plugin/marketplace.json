@@ -13,7 +13,7 @@
     {
       "name": "blender",
       "source": "./plugins/blender",
-      "description": "Blender skills: game-readiness scene audit and one-command export to Godot, Unity or Unreal."
+      "description": "Blender skills: game-readiness scene audit, collision meshes named for each engine, and one-command export to Godot, Unity or Unreal."
     },
     {
       "name": "godot",
