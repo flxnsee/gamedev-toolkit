@@ -302,7 +302,8 @@ wrong fixes fail) without spending tokens.
 - [x] `unity-addressables-audit`: duplicate bundle dependencies, broken keys, path mismatches (0.6.0)
 - [x] `--format github` pull request annotations from every project checker (0.6.0)
 - [x] `godot-scene-builder`: create scenes from a spec through headless Godot (0.7.0)
-- [x] `blender-collision-from-mesh`: box, convex and per-part colliders named for each engine (unreleased)
+- [x] `blender-collision-from-mesh`: box, convex and per-part colliders named for each engine (0.8.0)
+- [x] `unity-csharp`: catches serialized fields renamed without `FormerlySerializedAs` (0.8.0)
 
 **Next up**
 
