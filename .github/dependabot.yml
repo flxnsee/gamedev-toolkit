@@ -1,0 +1,9 @@
+# Keep the GitHub Actions used in CI up to date. The toolkit itself has no dependencies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
