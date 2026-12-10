@@ -590,6 +590,187 @@ def check_using(ns: str, no: int, info: dict, add) -> None:
         return
 
 
+# ---------------------------------------------------------------- serialized fields of C# classes
+
+# Unity bases whose own serialized data is only the base keys every block has.
+ROOT_BASES = {"MonoBehaviour", "ScriptableObject", "StateMachineBehaviour"}
+FIELD_MODIFIERS = {"public", "private", "protected", "internal", "static", "readonly", "const", "volatile",
+                   "new", "unsafe", "fixed", "required", "event", "extern"}
+FSA_RAW = re.compile(r"FormerlySerializedAs\s*\(\s*(?:oldName\s*:\s*)?@?\"((?:[^\"\\]|\\.)*)\"\s*\)")
+FSA_TOKEN = re.compile(r"FSA__([0-9a-f]+)")
+ATTRIBUTE = re.compile(r"\[[^\[\]]*\]")
+
+
+def _first_assignment(s: str) -> int:
+    """Index of the first `=` that is an assignment (not `=>`, `==`, `<=`, `>=`, `!=`), or -1."""
+    for i, ch in enumerate(s):
+        if ch == "=" and s[i + 1:i + 2] not in ("=", ">") and s[i - 1:i] not in ("=", "<", ">", "!"):
+            return i
+    return -1
+
+
+def _split_declarators(s: str) -> list[str]:
+    """Split `int a = 1, b` at top-level commas. `<>` count as brackets only before the `=`."""
+    parts, depth, cur, in_init = [], 0, [], False
+    for i, ch in enumerate(s):
+        if ch in "([{" or (ch == "<" and not in_init):
+            depth += 1
+        elif ch in ")]}" or (ch == ">" and not in_init):
+            depth -= 1
+        elif ch == "=" and depth == 0 and s[i + 1:i + 2] not in ("=", ">") and s[i - 1:i] not in ("=", "!"):
+            in_init = True
+        elif ch == "," and depth == 0:
+            parts.append("".join(cur))
+            cur, in_init = [], False
+            continue
+        cur.append(ch)
+    parts.append("".join(cur))
+    return parts
+
+
+def _strip_attributes(s: str) -> str:
+    """Remove `[...]` groups: attributes, and harmlessly array brackets (`int[] a` -> `int  a`)."""
+    while ATTRIBUTE.search(s):
+        s = ATTRIBUTE.sub(" ", s)
+    return s
+
+
+def _member(stmt: str, line: int, rec: dict) -> None:
+    """Record the fields a class-level statement ending in `;` declares."""
+    attrs = " ".join(ATTRIBUTE.findall(stmt))
+    stmt = _strip_attributes(stmt)
+    eq = _first_assignment(stmt)
+    decl = stmt if eq < 0 else stmt[:eq]
+    if "(" in decl or "=>" in stmt or "operator" in decl:
+        return
+    words = re.findall(r"[\w.]+", decl)
+    mods = {w for w in words if w in FIELD_MODIFIERS}
+    if len([w for w in words if w not in FIELD_MODIFIERS]) < 2:  # needs a type and a name
+        return
+    if mods & {"static", "const", "event"}:
+        return
+    serialized = ("SerializeField" in attrs or "SerializeReference" in attrs or "public" in mods) \
+        and "readonly" not in mods and "NonSerialized" not in attrs
+    names = []
+    for part in _split_declarators(stmt):
+        eq = _first_assignment(part)
+        m = re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)?$", part if eq < 0 else part[:eq])
+        if m:
+            names.append(m.group(1))
+    for n in names:
+        rec["fields"][n] = (line, serialized)
+    for old in FSA_TOKEN.findall(attrs):
+        if names:
+            rec["former"][bytes.fromhex(old).decode("utf-8")] = names[0]
+
+
+def parse_types(text: str) -> list[dict]:
+    """Classes in a C# file with their base and instance fields.
+    Returns [{"name", "base", "line", "fields": {name: (line, serialized)}, "former": {old: new}}]."""
+    text = FSA_RAW.sub(lambda m: "FormerlySerializedAs(FSA__" + m.group(1).encode("utf-8").hex() + ")", text)
+    sc = CodeScanner()
+    lines = []
+    for raw in text.splitlines():
+        s = sc.strip(raw)
+        lines.append("" if s.lstrip().startswith("#") else s)
+    records: list[dict] = []
+    stack: list = []  # dict (class record) | "init" | "other"
+    stmt: list[str] = []
+    stmt_line = 0
+
+    def at_member_level() -> bool:
+        return bool(stack) and isinstance(stack[-1], dict)
+
+    def at_stmt_level() -> bool:  # top level, namespace or class body: statements are collected here
+        return not stack or stack[-1] in ("ns", "init") or isinstance(stack[-1], dict)
+
+    for no, line in enumerate(lines, 1):
+        for ch in line + "\n":
+            if ch == "{":
+                if stack and stack[-1] == "init":
+                    stack.append("init")
+                    stmt.append(ch)
+                    continue
+                if not at_stmt_level():
+                    stack.append("other")
+                    continue
+                s = "".join(stmt)
+                cm = CLASS_DECL.search(s + "{")
+                if cm and re.search(r"\bclass\s+" + cm.group("name"), s):
+                    rec = {"name": cm.group("name"), "base": base_name(cm.group("bases")), "line": stmt_line or no,
+                           "fields": {}, "former": {}}
+                    records.append(rec)
+                    stack.append(rec)
+                elif re.search(r"\bnamespace\s+[\w.]+\s*$", s):
+                    stack.append("ns")
+                elif at_member_level() and _first_assignment(bare := _strip_attributes(s)) >= 0 \
+                        and "=>" not in bare and "(" not in bare[:_first_assignment(bare)]:
+                    stack.append("init")  # field initializer: `= new List<int> { 1 }`, `= { 1, 2 }`
+                    stmt.append(ch)
+                    continue
+                else:
+                    if at_member_level():
+                        bare = _strip_attributes(s)
+                        pm = re.search(r"(\w+)\s*$", bare)
+                        if pm and re.search(r"\[\s*field\s*:[^\]]*\bSerializeField\b", s) and "(" not in bare:
+                            name = f"<{pm.group(1)}>k__BackingField"
+                            stack[-1]["fields"][name] = (stmt_line or no, True)
+                            for old in FSA_TOKEN.findall(s):
+                                stack[-1]["former"][bytes.fromhex(old).decode("utf-8")] = name
+                    stack.append("other")
+                stmt, stmt_line = [], 0
+            elif ch == "}":
+                popped = stack.pop() if stack else None
+                if popped == "init":
+                    stmt.append(ch)
+                    continue
+                if at_stmt_level():
+                    stmt, stmt_line = [], 0
+            elif ch == ";":
+                if stack and stack[-1] == "init":
+                    stmt.append(ch)
+                    continue
+                if at_member_level():
+                    _member(" ".join("".join(stmt).split()), stmt_line or no, stack[-1])
+                if at_stmt_level():
+                    stmt, stmt_line = [], 0
+            elif at_stmt_level():
+                if not stmt_line and not ch.isspace():
+                    stmt_line = no
+                stmt.append(ch)
+    return records
+
+
+def _class_fields(name: str, types: dict[str, list[dict]], seen: set[str] | None = None):
+    """(serialized names, declared names, former names) of a class and its bases, or None if a base
+    isn't a project class or a root Unity base (its serialized fields are unknown)."""
+    if name in ROOT_BASES:
+        return set(), set(), set()
+    recs = types.get(name)
+    seen = seen or set()
+    if not recs or name in seen:
+        return None
+    seen.add(name)
+    serialized, declared, former = set(), set(), set()
+    bases = {r["base"] for r in recs if r["base"]}
+    if not bases:
+        return None
+    for b in bases:
+        sub = _class_fields(b, types, seen)
+        if sub is None:
+            return None
+        serialized |= sub[0]
+        declared |= sub[1]
+        former |= sub[2]
+    for r in recs:
+        for f, (_, ser) in r["fields"].items():
+            declared.add(f)
+            if ser:
+                serialized.add(f)
+        former |= set(r["former"])
+    return serialized, declared, former
+
+
 # ---------------------------------------------------------------- project lint
 
 def lint_project(root: Path, only: list[str] | None = None, include_plugins: bool = False) -> dict:

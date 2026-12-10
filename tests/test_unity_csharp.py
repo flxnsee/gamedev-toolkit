@@ -236,5 +236,31 @@ public class T : MonoBehaviour
         self.assertEqual(got, {("tag-compare", 9), ("tag-compare", 10)})
 
 
+class FieldParserTest(unittest.TestCase):
+    def test_field_parser(self):
+        src = """using UnityEngine;
+public class P : MonoBehaviour
+{
+    public int a = 1, b, c = Mathf.Max(1, 2);
+    public Dictionary<int, string> map = new Dictionary<int, string> { { 1, "x" } };
+    [Range(0, 1)] public float[] weights = { 0.1f };
+    [field: SerializeField] public float Speed { get; private set; } = 2f;
+    public int Prop { get; set; }
+    public int Expr => a;
+    public readonly int ro;
+    public static int s;
+    const int K = 3;
+    public event System.Action Died;
+    System.Action cb = () => { };
+    void Update() { int local = 3; }
+    public struct Inner { public int nope; }
+}
+"""
+        [rec, *_] = lint.parse_types(src)
+        self.assertEqual({k: v[1] for k, v in rec["fields"].items()},
+                         {"a": True, "b": True, "c": True, "map": True, "weights": True,
+                          "<Speed>k__BackingField": True, "ro": False})
+
+
 if __name__ == "__main__":
     unittest.main()
