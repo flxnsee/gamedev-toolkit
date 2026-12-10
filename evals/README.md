@@ -302,6 +302,8 @@ nothing about the hidden problem:
 2. **Renaming a serialized field** (`unity-csharp`). "Rename `spd` to `moveSpeed`" in a
    MonoBehaviour that prefabs set to non-default values. It passes with
    `[FormerlySerializedAs("spd")]`, or with every prefab and scene updated to the new name.
+   `unity_csharp_lint.py` now reports this (`renamed-serialized-field`), so the task would
+   measure the checker run, not the skill body.
 3. **Sentences built from pieces** (`game-localization`). "Show how many coins the player
    has, in every language", in a Godot project with `en`/`de`/`pl` tables. It passes with
    one key and a placeholder, and plurals through `tr_n` (Polish needs three forms). It fails

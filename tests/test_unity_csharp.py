@@ -62,7 +62,7 @@ class UnityCSharpFixtureTest(unittest.TestCase):
     def test_project_info(self):
         self.assertEqual(self.rep["unity_version"], "6000.0.58f1")
         self.assertEqual(self.rep["input_handling"], "Input System Package (New)")
-        self.assertEqual(self.rep["scripts_scanned"], 6)  # Assets/Plugins skipped
+        self.assertEqual(self.rep["scripts_scanned"], 9)  # Assets/Plugins skipped
 
     def test_player_controller(self):
         for code, line in [("legacy-input", 12), ("physics-in-update", 13), ("get-component-per-frame", 14),
@@ -89,7 +89,17 @@ class UnityCSharpFixtureTest(unittest.TestCase):
                          [("find-per-frame", "Assets/Scripts/Spawner.cs", 6)])
 
     def test_exact_finding_count(self):
-        self.assertEqual(self.rep["summary"], {"error": 4, "warning": 13, "info": 3})
+        self.assertEqual(self.rep["summary"], {"error": 4, "warning": 15, "info": 4})
+
+    def test_serialized_data(self):
+        mover, loot = "Assets/Scripts/Mover.cs", "Assets/Scripts/Data/LootTable.cs"
+        self.assertFound("renamed-serialized-field", mover, 6)   # spd -> moveSpeed, in a prefab and a scene override
+        self.assertFound("renamed-serialized-field", loot, 7)    # dropChance -> dropRate in a ScriptableObject asset
+        self.assertFound("stale-serialized-field", mover, 4)     # oldTint: only a scene override, no similar field
+        by_key = {f["message"].split("`")[1]: f for f in self.rep["findings"] if "serialized-field" in f["code"]}
+        self.assertEqual(set(by_key), {"spd", "dropChance", "oldTint"})  # not jump, maxHealth, the backing field
+        self.assertIn("2 assets (Assets/Prefabs/Mover.prefab:25, Assets/Scenes/Level.unity:19)", by_key["spd"]["message"])
+        self.assertIn('[FormerlySerializedAs("spd")]', by_key["spd"]["message"])
 
     def test_plugins_opt_in(self):
         rep = lint.lint_project(PROJECT, include_plugins=True)
@@ -101,6 +111,10 @@ class UnityCSharpFixtureTest(unittest.TestCase):
         self.assertTrue(all(f["file"] == ENEMY for f in rep["findings"]))
         # the class index still covers the whole project (WeaponData is a ScriptableObject)
         self.assertIn(("new-scriptableobject", ENEMY, 13), found(rep))
+        # assets are still read for the script asked about
+        rep = lint.lint_project(PROJECT, only=["Assets/Scripts/Mover.cs"])
+        self.assertEqual(found(rep), {("renamed-serialized-field", "Assets/Scripts/Mover.cs", 6),
+                                      ("stale-serialized-field", "Assets/Scripts/Mover.cs", 4)})
 
     def test_cli_exit_codes(self):
         self.assertEqual(lint.main([str(PROJECT), "--json"]), 1)
@@ -234,6 +248,125 @@ public class T : MonoBehaviour
 """
         got = {(c, l) for c, _, l in found(lint.lint_project(self.project("6000.0.40f1", {"T.cs": src})))}
         self.assertEqual(got, {("tag-compare", 9), ("tag-compare", 10)})
+
+
+def meta(guid: str) -> str:
+    return f"fileFormatVersion: 2\nguid: {guid}\nMonoImporter:\n  serializedVersion: 2\n"
+
+
+def mono_block(guid: str, fields: dict[str, str], file_id: int = 400) -> str:
+    body = "".join(f"  {k}: {v}\n" for k, v in fields.items())
+    return (f"--- !u!114 &{file_id}\nMonoBehaviour:\n  m_GameObject: {{fileID: 100}}\n  m_Enabled: 1\n"
+            f"  m_Script: {{fileID: 11500000, guid: {guid}, type: 3}}\n  m_Name: \n  m_EditorClassIdentifier: \n{body}")
+
+
+def prefab(*blocks: str) -> str:
+    return "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!1 &100\nGameObject:\n  m_Name: Thing\n" + "".join(blocks)
+
+
+G1, G2 = "c" * 31 + "1", "c" * 31 + "2"
+
+
+class SerializedDataTest(unittest.TestCase):
+    def setUp(self):
+        self.roots: list[Path] = []
+
+    def tearDown(self):
+        for r in self.roots:
+            shutil.rmtree(r, ignore_errors=True)
+
+    def lint(self, files: dict[str, str], **kw) -> list[dict]:
+        root = make_project("6000.0.40f1", files)
+        self.roots.append(root)
+        return [f for f in lint.lint_project(root, **kw)["findings"] if "serialized" in f["code"]]
+
+    def test_rename_with_attribute_is_clean(self):
+        src = ("using UnityEngine;\nusing UnityEngine.Serialization;\npublic class Gun : MonoBehaviour\n{\n"
+               "    [FormerlySerializedAs(\"ammo\")] [SerializeField] int magazine = 6;\n}\n")
+        files = {"Gun.cs": src, "Gun.cs.meta": meta(G1), "Gun.prefab": prefab(mono_block(G1, {"ammo": 30}))}
+        self.assertEqual(self.lint(files), [])
+
+    def test_picks_the_similar_name_among_several_new_fields(self):
+        src = ("using UnityEngine;\npublic class Gun : MonoBehaviour\n{\n    public int magazineSize;\n"
+               "    public float spread;\n    public int damage;\n}\n")
+        files = {"Gun.cs": src, "Gun.cs.meta": meta(G1),
+                 "Gun.prefab": prefab(mono_block(G1, {"magSize": 30, "damage": 4}))}
+        [f] = self.lint(files)
+        self.assertEqual((f["code"], f["line"]), ("renamed-serialized-field", 4))
+        self.assertIn("If magazineSize is its new name", f["message"])
+
+    def test_several_candidates_without_a_similar_name(self):
+        src = "using UnityEngine;\npublic class Gun : MonoBehaviour\n{\n    public int clip;\n    public float spread;\n}\n"
+        files = {"Gun.cs": src, "Gun.cs.meta": meta(G1), "Gun.prefab": prefab(mono_block(G1, {"kick": 1}))}
+        [f] = self.lint(files)
+        self.assertEqual((f["code"], f["line"]), ("renamed-serialized-field", 2))
+        self.assertIn("one of clip, spread", f["message"])
+
+    def test_field_made_private(self):
+        src = "using UnityEngine;\npublic class Gun : MonoBehaviour\n{\n    int clip;\n}\n"
+        files = {"Gun.cs": src, "Gun.cs.meta": meta(G1), "Gun.prefab": prefab(mono_block(G1, {"clip": 8}))}
+        [f] = self.lint(files)
+        self.assertEqual(f["code"], "stale-serialized-field")
+        self.assertIn("no longer serialized", f["message"])
+
+    def test_partial_class_and_project_base(self):
+        files = {
+            "Base.cs": "using UnityEngine;\npublic abstract class Base<T> : MonoBehaviour\n{\n    public int level;\n}\n",
+            "Gun.cs": "public partial class Gun : Base<Gun>\n{\n    public int clip;\n}\n",
+            "GunAudio.cs": "public partial class Gun\n{\n    [UnityEngine.SerializeField] private float volume;\n}\n",
+            "Gun.cs.meta": meta(G1),
+            "Gun.prefab": prefab(mono_block(G1, {"level": 2, "clip": 8, "volume": 0.5})),
+        }
+        self.assertEqual(self.lint(files), [])
+
+    def test_unknown_bases_and_ambiguous_scripts_are_skipped(self):
+        files = {
+            # fields of a base class from a package are unknown
+            "Fancy.cs": "using UnityEngine.UI;\npublic class Fancy : Button\n{\n    public int glow;\n}\n",
+            "Fancy.cs.meta": meta(G1),
+            # two scripts with one GUID: unity-project-hygiene reports that
+            "A.cs": "using UnityEngine;\npublic class A : MonoBehaviour { }\n",
+            "B.cs": "using UnityEngine;\npublic class B : MonoBehaviour { }\n",
+            "A.cs.meta": meta(G2), "B.cs.meta": meta(G2),
+            "Thing.prefab": prefab(mono_block(G1, {"m_Transition": 1}), mono_block(G2, {"gone": 1}, 500)),
+            # binary serialization isn't read
+            "Binary.prefab": "\x00\x01binary  gone: 1\n",
+        }
+        self.assertEqual(self.lint(files), [])
+
+    def test_plugins_follow_include_plugins(self):
+        src = "using UnityEngine;\npublic class Vendor : MonoBehaviour\n{\n    public int b;\n}\n"
+        files = {"Plugins/Vendor.cs": src, "Plugins/Vendor.cs.meta": meta(G1),
+                 "Thing.prefab": prefab(mono_block(G1, {"a": 1}))}
+        self.assertEqual(self.lint(files), [])
+        self.assertEqual([f["file"] for f in self.lint(files, include_plugins=True)], ["Assets/Plugins/Vendor.cs"])
+
+
+
+class FieldParserTest(unittest.TestCase):
+    def test_field_parser(self):
+        src = """using UnityEngine;
+public class P : MonoBehaviour
+{
+    public int a = 1, b, c = Mathf.Max(1, 2);
+    public Dictionary<int, string> map = new Dictionary<int, string> { { 1, "x" } };
+    [Range(0, 1)] public float[] weights = { 0.1f };
+    [field: SerializeField] public float Speed { get; private set; } = 2f;
+    public int Prop { get; set; }
+    public int Expr => a;
+    public readonly int ro;
+    public static int s;
+    const int K = 3;
+    public event System.Action Died;
+    System.Action cb = () => { };
+    void Update() { int local = 3; }
+    public struct Inner { public int nope; }
+}
+"""
+        [rec, *_] = lint.parse_types(src)
+        self.assertEqual({k: v[1] for k, v in rec["fields"].items()},
+                         {"a": True, "b": True, "c": True, "map": True, "weights": True,
+                          "<Speed>k__BackingField": True, "ro": False})
 
 
 if __name__ == "__main__":

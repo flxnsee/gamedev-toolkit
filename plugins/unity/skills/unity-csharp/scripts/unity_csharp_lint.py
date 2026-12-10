@@ -15,6 +15,8 @@ Checks:
   * per-frame mistakes in Update/LateUpdate/FixedUpdate: GetComponent/Find calls,
     forces applied in Update, movement without deltaTime, allocations, empty methods
   * `.tag ==` comparisons and string-based SendMessage/Invoke/StartCoroutine
+  * fields that scenes, prefabs or .asset files still store under a name the script no longer
+    declares: renamed without [FormerlySerializedAs], so Unity loses the saved values
 
 Usage:
   python unity_csharp_lint.py [PROJECT_DIR] [--format text|json|github | --json] [--only PATH ...] [--include-plugins] [--max N]
@@ -23,6 +25,7 @@ Exit code: 0 = no errors, 1 = errors found, 2 = not a Unity project.
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import re
@@ -590,6 +593,384 @@ def check_using(ns: str, no: int, info: dict, add) -> None:
         return
 
 
+# ---------------------------------------------------------------- serialized fields of C# classes
+
+# Unity bases whose own serialized data is only the base keys every block has.
+ROOT_BASES = {"MonoBehaviour", "ScriptableObject", "StateMachineBehaviour"}
+FIELD_MODIFIERS = {"public", "private", "protected", "internal", "static", "readonly", "const", "volatile",
+                   "new", "unsafe", "fixed", "required", "event", "extern"}
+FSA_RAW = re.compile(r"FormerlySerializedAs\s*\(\s*(?:oldName\s*:\s*)?@?\"((?:[^\"\\]|\\.)*)\"\s*\)")
+FSA_TOKEN = re.compile(r"FSA__([0-9a-f]+)")
+ATTRIBUTE = re.compile(r"\[[^\[\]]*\]")
+
+
+def _first_assignment(s: str) -> int:
+    """Index of the first `=` that is an assignment (not `=>`, `==`, `<=`, `>=`, `!=`), or -1."""
+    for i, ch in enumerate(s):
+        if ch == "=" and s[i + 1:i + 2] not in ("=", ">") and s[i - 1:i] not in ("=", "<", ">", "!"):
+            return i
+    return -1
+
+
+def _split_declarators(s: str) -> list[str]:
+    """Split `int a = 1, b` at top-level commas. `<>` count as brackets only before the `=`."""
+    parts, depth, cur, in_init = [], 0, [], False
+    for i, ch in enumerate(s):
+        if ch in "([{" or (ch == "<" and not in_init):
+            depth += 1
+        elif ch in ")]}" or (ch == ">" and not in_init):
+            depth -= 1
+        elif ch == "=" and depth == 0 and s[i + 1:i + 2] not in ("=", ">") and s[i - 1:i] not in ("=", "!"):
+            in_init = True
+        elif ch == "," and depth == 0:
+            parts.append("".join(cur))
+            cur, in_init = [], False
+            continue
+        cur.append(ch)
+    parts.append("".join(cur))
+    return parts
+
+
+def _strip_attributes(s: str) -> str:
+    """Remove `[...]` groups: attributes, and harmlessly array brackets (`int[] a` -> `int  a`)."""
+    while ATTRIBUTE.search(s):
+        s = ATTRIBUTE.sub(" ", s)
+    return s
+
+
+def _member(stmt: str, line: int, rec: dict) -> None:
+    """Record the fields a class-level statement ending in `;` declares."""
+    attrs = " ".join(ATTRIBUTE.findall(stmt))
+    stmt = _strip_attributes(stmt)
+    eq = _first_assignment(stmt)
+    decl = stmt if eq < 0 else stmt[:eq]
+    if "(" in decl or "=>" in stmt or "operator" in decl:
+        return
+    words = re.findall(r"[\w.]+", decl)
+    mods = {w for w in words if w in FIELD_MODIFIERS}
+    if len([w for w in words if w not in FIELD_MODIFIERS]) < 2:  # needs a type and a name
+        return
+    if mods & {"static", "const", "event"}:
+        return
+    serialized = ("SerializeField" in attrs or "SerializeReference" in attrs or "public" in mods) \
+        and "readonly" not in mods and "NonSerialized" not in attrs
+    names = []
+    for part in _split_declarators(stmt):
+        eq = _first_assignment(part)
+        m = re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)?$", part if eq < 0 else part[:eq])
+        if m:
+            names.append(m.group(1))
+    for n in names:
+        rec["fields"][n] = (line, serialized)
+    for old in FSA_TOKEN.findall(attrs):
+        if names:
+            rec["former"][bytes.fromhex(old).decode("utf-8")] = names[0]
+
+
+def parse_types(text: str) -> list[dict]:
+    """Classes in a C# file with their base and instance fields.
+    Returns [{"name", "base", "line", "fields": {name: (line, serialized)}, "former": {old: new}}]."""
+    text = FSA_RAW.sub(lambda m: "FormerlySerializedAs(FSA__" + m.group(1).encode("utf-8").hex() + ")", text)
+    sc = CodeScanner()
+    lines = []
+    for raw in text.splitlines():
+        s = sc.strip(raw)
+        lines.append("" if s.lstrip().startswith("#") else s)
+    records: list[dict] = []
+    stack: list = []  # dict (class record) | "init" | "other"
+    stmt: list[str] = []
+    stmt_line = 0
+
+    def at_member_level() -> bool:
+        return bool(stack) and isinstance(stack[-1], dict)
+
+    def at_stmt_level() -> bool:  # top level, namespace or class body: statements are collected here
+        return not stack or stack[-1] in ("ns", "init") or isinstance(stack[-1], dict)
+
+    for no, line in enumerate(lines, 1):
+        for ch in line + "\n":
+            if ch == "{":
+                if stack and stack[-1] == "init":
+                    stack.append("init")
+                    stmt.append(ch)
+                    continue
+                if not at_stmt_level():
+                    stack.append("other")
+                    continue
+                s = "".join(stmt)
+                cm = CLASS_DECL.search(s + "{")
+                if cm and re.search(r"\bclass\s+" + cm.group("name"), s):
+                    rec = {"name": cm.group("name"), "base": base_name(cm.group("bases")), "line": stmt_line or no,
+                           "fields": {}, "former": {}}
+                    records.append(rec)
+                    stack.append(rec)
+                elif re.search(r"\bnamespace\s+[\w.]+\s*$", s):
+                    stack.append("ns")
+                elif at_member_level() and _first_assignment(bare := _strip_attributes(s)) >= 0 \
+                        and "=>" not in bare and "(" not in bare[:_first_assignment(bare)]:
+                    stack.append("init")  # field initializer: `= new List<int> { 1 }`, `= { 1, 2 }`
+                    stmt.append(ch)
+                    continue
+                else:
+                    if at_member_level():
+                        bare = _strip_attributes(s)
+                        pm = re.search(r"(\w+)\s*$", bare)
+                        if pm and re.search(r"\[\s*field\s*:[^\]]*\bSerializeField\b", s) and "(" not in bare:
+                            name = f"<{pm.group(1)}>k__BackingField"
+                            stack[-1]["fields"][name] = (stmt_line or no, True)
+                            for old in FSA_TOKEN.findall(s):
+                                stack[-1]["former"][bytes.fromhex(old).decode("utf-8")] = name
+                    stack.append("other")
+                stmt, stmt_line = [], 0
+            elif ch == "}":
+                popped = stack.pop() if stack else None
+                if popped == "init":
+                    stmt.append(ch)
+                    continue
+                if at_stmt_level():
+                    stmt, stmt_line = [], 0
+            elif ch == ";":
+                if stack and stack[-1] == "init":
+                    stmt.append(ch)
+                    continue
+                if at_member_level():
+                    _member(" ".join("".join(stmt).split()), stmt_line or no, stack[-1])
+                if at_stmt_level():
+                    stmt, stmt_line = [], 0
+            elif at_stmt_level():
+                if not stmt_line and not ch.isspace():
+                    stmt_line = no
+                stmt.append(ch)
+    return records
+
+
+def _class_fields(name: str, types: dict[str, list[dict]], seen: set[str] | None = None):
+    """(serialized names, declared names, former names) of a class and its bases, or None if a base
+    isn't a project class or a root Unity base (its serialized fields are unknown)."""
+    if name in ROOT_BASES:
+        return set(), set(), set()
+    recs = types.get(name)
+    seen = seen or set()
+    if not recs or name in seen:
+        return None
+    seen.add(name)
+    serialized, declared, former = set(), set(), set()
+    bases = {r["base"] for r in recs if r["base"]}
+    if not bases:
+        return None
+    for b in bases:
+        sub = _class_fields(b, types, seen)
+        if sub is None:
+            return None
+        serialized |= sub[0]
+        declared |= sub[1]
+        former |= sub[2]
+    for r in recs:
+        for f, (_, ser) in r["fields"].items():
+            declared.add(f)
+            if ser:
+                serialized.add(f)
+        former |= set(r["former"])
+    return serialized, declared, former
+
+
+# ---------------------------------------------------------------- serialized data in assets
+# Scenes, prefabs and ScriptableObject assets store each serialized field under its name. A field
+# renamed in C# without [FormerlySerializedAs("old")] no longer matches the stored name: Unity loads
+# the default instead and the saved value is lost.
+
+YAML_ASSET_EXTS = (".prefab", ".unity", ".asset")
+# Keys every MonoBehaviour / ScriptableObject block has; not user fields.
+BASE_KEYS = {
+    "m_ObjectHideFlags", "m_CorrespondingSourceObject", "m_PrefabInstance", "m_PrefabAsset",
+    "m_PrefabParentObject", "m_PrefabInternal", "m_GameObject", "m_Enabled", "m_EditorHideFlags",
+    "m_Script", "m_Name", "m_EditorClassIdentifier", "references",
+}
+YAML_HEADER = re.compile(r"^--- !u!(\d+) &(-?\d+)(\s+stripped)?")
+YAML_KEY = re.compile(r"^  ([^\s:#\-][^:]*):(?:\s|$)")
+YAML_GUID = re.compile(r"guid:\s*([0-9a-fA-F]{32})")
+YAML_TARGET = re.compile(r"^\s*- target:\s*\{fileID:\s*(-?\d+),\s*guid:\s*([0-9a-fA-F]{32})")
+YAML_PROPERTY = re.compile(r"^\s*propertyPath:\s*(\S+)")
+
+
+def _read_guid(meta: Path) -> str | None:
+    try:
+        with meta.open(encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                m = re.match(r"guid:\s*([0-9a-fA-F]{32})", line)
+                if m:
+                    return m.group(1).lower()
+    except OSError:
+        pass
+    return None
+
+
+def iter_yaml_assets(root: Path):
+    for dirpath, dirnames, filenames in os.walk(root / "Assets"):
+        dirnames[:] = sorted(d for d in dirnames if not unity_hidden(d))
+        for f in sorted(filenames):
+            if f.endswith(YAML_ASSET_EXTS) and not unity_hidden(f):
+                yield Path(dirpath) / f
+
+
+def scan_assets(root: Path):
+    """Read every text scene, prefab and .asset once.
+    Returns (blocks, overrides, objects): blocks = [(rel, script_guid, {key: line})] for each
+    MonoBehaviour/ScriptableObject; overrides = [(rel, line, target_fileID, target_asset_guid, field)]
+    from prefab instances; objects = {asset_guid: {fileID: script_guid}}."""
+    blocks, overrides, objects = [], [], {}
+    for path in iter_yaml_assets(root):
+        try:
+            with path.open(encoding="utf-8", errors="replace") as fh:
+                if not fh.readline().startswith("%YAML"):
+                    continue  # binary serialization
+                text = fh.read()
+        except OSError:
+            continue
+        rel = path.relative_to(root).as_posix()
+        own = {}
+        cls = file_id = None
+        script = None
+        keys: dict[str, int] = {}
+        target = None
+
+        def flush():
+            if cls == "114" and script:
+                blocks.append((rel, script, keys))
+                own[file_id] = script
+
+        for no, line in enumerate(text.splitlines(), 2):
+            h = YAML_HEADER.match(line)
+            if h:
+                flush()
+                cls, file_id, script, keys, target = h.group(1), h.group(2), None, {}, None
+                if h.group(3):
+                    cls = "stripped"
+                continue
+            if cls == "114":
+                k = YAML_KEY.match(line)
+                if k:
+                    key = k.group(1).strip()
+                    if key == "m_Script":
+                        g = YAML_GUID.search(line)
+                        script = g.group(1).lower() if g else None
+                    keys.setdefault(key, no)
+            elif cls == "1001":
+                t = YAML_TARGET.match(line)
+                if t:
+                    target = (t.group(1), t.group(2).lower())
+                    continue
+                p = YAML_PROPERTY.match(line)
+                if p and target:
+                    field = p.group(1).split(".")[0]
+                    if "[" not in field:
+                        overrides.append((rel, no, target[0], target[1], field))
+                    target = None
+        flush()
+        guid = _read_guid(Path(str(path) + ".meta"))
+        if guid:
+            objects[guid] = own
+    return blocks, overrides, objects
+
+
+def _looks_renamed(old: str, new: str) -> bool:
+    a, b = old.lower().lstrip("_").removeprefix("m_"), new.lower().lstrip("_").removeprefix("m_")
+    it = iter(b)
+    if all(c in it for c in a):  # spd -> moveSpeed, hp -> maxHp
+        return True
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.6
+
+
+def check_serialized_data(root: Path, files: list[Path], report: set[Path], out: list[Finding]) -> None:
+    """Fields saved in assets that the script no longer declares (renamed without FormerlySerializedAs)."""
+    scripts: dict[str, list[Path]] = {}
+    for f in files:
+        g = _read_guid(Path(str(f) + ".meta"))
+        if g:
+            scripts.setdefault(g, []).append(f)
+    if not scripts:
+        return
+    blocks, overrides, objects = scan_assets(root)
+    if not blocks and not overrides:
+        return
+    types: dict[str, list[dict]] = {}
+    per_file: dict[Path, list[dict]] = {}
+    for paths in scripts.values():
+        for p in paths:
+            per_file.setdefault(p, [])
+    for f in files:
+        try:
+            recs = parse_types(f.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        per_file[f] = recs
+        for r in recs:
+            types.setdefault(r["name"], []).append(r)
+
+    # script guid -> stored key -> [(asset rel, line)], and the key sets of whole blocks
+    uses: dict[str, dict[str, list[tuple[str, int]]]] = {}
+    full: dict[str, list[set[str]]] = {}
+    for rel, guid, keys in blocks:
+        full.setdefault(guid, []).append(set(keys))
+        for k, no in keys.items():
+            uses.setdefault(guid, {}).setdefault(k, []).append((rel, no))
+    for rel, no, fid, asset, field in overrides:
+        guid = objects.get(asset, {}).get(fid)
+        if guid:
+            uses.setdefault(guid, {}).setdefault(field, []).append((rel, no))
+
+    for guid, keys in sorted(uses.items()):
+        paths = scripts.get(guid)
+        if not paths or len(paths) != 1 or paths[0] not in report:
+            continue  # unknown, package or duplicate GUID (unity-project-hygiene reports those)
+        path = paths[0]
+        cls = next((r for r in per_file.get(path, []) if r["name"] == path.stem), None)
+        if cls is None:
+            continue
+        info = _class_fields(cls["name"], types)
+        if info is None:
+            continue
+        serialized, declared, former = info
+        rel = path.relative_to(root).as_posix()
+        for key, where in sorted(keys.items()):
+            if key in BASE_KEYS or key in serialized or key in former:
+                continue
+            # Rename candidates: serialized fields that no block storing `key` stores yet. Prefab
+            # overrides list only changed fields, so without a whole block go by the names alone.
+            with_key = [ks for ks in full.get(guid, []) if key in ks]
+            if with_key:
+                missing = set(serialized).difference(*with_key)
+            else:
+                missing = {f for f in serialized if _looks_renamed(key, f)}
+            likely = sorted(f for f in missing if _looks_renamed(key, f))
+            pick = likely[0] if len(likely) == 1 else (sorted(missing)[0] if len(missing) == 1 else None)
+            assets = sorted({w[0] for w in where})
+            shown = ", ".join(f"{a}:{n}" for a, n in sorted(where)[:3])
+            more = f" and {len(where) - 3} more" if len(where) > 3 else ""
+            saved = (f"`{key}` is saved in {len(assets)} asset{'s' if len(assets) != 1 else ''} ({shown}{more}), "
+                     f"but {cls['name']} has no serialized field named {key}")
+            if key in declared:
+                saved += " (it is no longer serialized: private without [SerializeField], readonly or [NonSerialized])"
+            line = cls["line"]
+            if pick:
+                own = next((r["fields"][pick][0] for r in per_file[path] if r["name"] == cls["name"]
+                            and pick in r["fields"]), None)
+                line = own or line
+                out.append(Finding("warning", "renamed-serialized-field", rel, line,
+                    f"{saved}. If {pick} is its new name, add [FormerlySerializedAs(\"{key}\")] "
+                    f"(using UnityEngine.Serialization;) to {pick}. Without it those assets load {pick} with its "
+                    "default value and the saved values are lost."))
+            elif missing:
+                out.append(Finding("warning", "renamed-serialized-field", rel, line,
+                    f"{saved}. If it was renamed to one of {', '.join(sorted(missing))}, add "
+                    f"[FormerlySerializedAs(\"{key}\")] (using UnityEngine.Serialization;) to that field. Without "
+                    "it those assets load the field with its default value and the saved values are lost."))
+            else:
+                out.append(Finding("info", "stale-serialized-field", rel, line,
+                    f"{saved}, so Unity ignores the saved value. Fine if the field was removed on purpose; if it "
+                    f"was renamed, add [FormerlySerializedAs(\"{key}\")] to the new field."))
+
+
 # ---------------------------------------------------------------- project lint
 
 def lint_project(root: Path, only: list[str] | None = None, include_plugins: bool = False) -> dict:
@@ -604,6 +985,7 @@ def lint_project(root: Path, only: list[str] | None = None, include_plugins: boo
         wanted = {(root / p).resolve() if not Path(p).is_absolute() else Path(p).resolve() for p in only}
     findings: list[Finding] = []
     scanned = 0
+    reported: set[Path] = set()
     for f in files:
         rel = f.relative_to(root).as_posix()
         if wanted is not None:
@@ -612,10 +994,12 @@ def lint_project(root: Path, only: list[str] | None = None, include_plugins: boo
         elif not include_plugins and rel.lower().startswith("assets/plugins/"):
             continue
         scanned += 1
+        reported.add(f)
         before = len(findings)
         lint_file(f, rel, info, index, findings)
         for x in findings[before:]:
             x.file = x.file or rel
+    check_serialized_data(root, files, reported, findings)
     sev_order = {"error": 0, "warning": 1, "info": 2}
     findings.sort(key=lambda x: (sev_order[x.severity], x.file, x.line))
     summary = {s: sum(1 for x in findings if x.severity == s) for s in ("error", "warning", "info")}

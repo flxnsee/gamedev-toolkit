@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
+## [Unreleased]
+
+### Added
+- **unity**: `unity_csharp_lint.py` reads the project's text scenes, prefabs and `.asset` files and
+  reports `renamed-serialized-field` (warning) when they store a value under a field name the
+  script no longer declares, such as a field renamed without `[FormerlySerializedAs]`. Unity then
+  loads the default and the saved values are lost. The message names the assets and the likely
+  new field. Inherited fields, partial classes, `[field: SerializeField]` backing fields,
+  `FormerlySerializedAs` and prefab overrides in scenes are taken into account; scripts with a
+  base class from a package, duplicate GUIDs and binary assets are skipped. A field with no
+  likely new name is `stale-serialized-field` (info). Before, only the `unity-csharp` skill text
+  covered this (#34 audit).
+
 ## [0.7.0] - 2026-12-06
 
 A scene builder for Godot: `.tscn` scenes written by headless Godot from a JSON spec, with
