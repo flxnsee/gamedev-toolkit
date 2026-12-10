@@ -15,7 +15,7 @@ jobs:
         python: ["3.10", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -37,7 +37,7 @@ jobs:
       matrix:
         blender: ["4.2.23", "5.2.3"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install system libraries Blender links against
         run: |
           sudo apt-get update -q
@@ -72,7 +72,7 @@ jobs:
       matrix:
         godot: ["4.3", "4.7.2"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Cache Godot
         id: cache
         uses: actions/cache@v6
