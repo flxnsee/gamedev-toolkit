@@ -1,6 +1,6 @@
 ---
 name: unity-csharp
-description: Use for any task that writes, fixes or reviews Unity C# (MonoBehaviour, ScriptableObject, editor scripts), including tracking down runtime exceptions such as MissingReferenceException or InvalidOperationException from UnityEngine.Input, CS0618, CS0246 or CS0234 errors, "Missing script", and code that works in one Unity version but not another. Writes code for the project's actual Unity version, input settings and packages, and lints scripts for Unity 6 renames (Rigidbody.velocity to linearVelocity, PhysicMaterial to PhysicsMaterial, FindObjectOfType), Unity 6 API in older projects, legacy Input calls when only the Input System is enabled, Cinemachine 2 vs 3, missing packages, `?.` and `??` on Unity objects, `new` on MonoBehaviours, class/file name mismatches, and GetComponent, Find or physics in Update. Covers lifecycle order, serialization, Rigidbody movement, ScriptableObjects and coroutines vs Awaitable.
+description: Use for any task that writes, fixes or reviews Unity C# (MonoBehaviour, ScriptableObject, editor scripts), including tracking down runtime exceptions such as MissingReferenceException or InvalidOperationException from UnityEngine.Input, CS0618, CS0246 or CS0234 errors, "Missing script", and code that works in one Unity version but not another. Writes code for the project's actual Unity version, input settings and packages, and lints scripts for Unity 6 renames (Rigidbody.velocity to linearVelocity, PhysicMaterial to PhysicsMaterial, FindObjectOfType), Unity 6 API in older projects, legacy Input calls when only the Input System is enabled, Cinemachine 2 vs 3, missing packages, `?.` and `??` on Unity objects, `new` on MonoBehaviours, class/file name mismatches, GetComponent, Find or physics in Update, and serialized fields renamed without FormerlySerializedAs, which lose saved prefab and scene values. Covers lifecycle order, serialization, Rigidbody movement, ScriptableObjects and coroutines vs Awaitable.
 license: MIT
 compatibility: Python 3.10+, standard library only. Unity itself is not required. Rules cover Unity 2021.3 LTS through Unity 6.
 metadata:
@@ -40,6 +40,12 @@ skipped unless you pass `--include-plugins`. Code inside version guards
 (`#if UNITY_6000_0_OR_NEWER`) or `#if ENABLE_LEGACY_INPUT_MANAGER` is treated as deliberate.
 Each finding names the file and line and says how to fix it.
 
+The linter also reads the project's text scenes, prefabs and `.asset` files. `renamed-serialized-field`
+means they still store a value under a name the script no longer declares: the field was renamed
+without `[FormerlySerializedAs("oldName")]` (`using UnityEngine.Serialization;`), so those values are
+lost. Add the attribute to the new field; don't edit the assets. `stale-serialized-field` (info) is
+the same for a field with no likely new name, usually one that was removed on purpose.
+
 Present errors first. Fix errors and warnings in code you wrote; for existing code, list them
 and ask before changing files the user didn't mention. For `missing-package`, ask before
 adding a package.
@@ -49,8 +55,8 @@ adding a package.
 1. **Serialization**: `[SerializeField] private float speed = 5f;`, not public fields. Unity
    doesn't serialize properties (use `[field: SerializeField]`), static fields, `Dictionary`,
    or interface-typed fields (use `[SerializeReference]`).
-2. **Renaming a serialized field loses its Inspector values** in every scene and prefab.
-   Keep them with `[FormerlySerializedAs("oldName")]` (`UnityEngine.Serialization`).
+2. **Rename serialized fields with `[FormerlySerializedAs("oldName")]`** even when no asset
+   in the repo stores them yet: the linter only sees assets on disk, not other branches.
 3. **Lifecycle**: `Awake` (own setup, cache components) → `OnEnable` (subscribe) → `Start`
    (talk to other objects) → `FixedUpdate` (physics) → `Update` (input, logic) → `LateUpdate`
    (cameras) → `OnDisable` (unsubscribe). Every `+=` in `OnEnable` needs a `-=` in `OnDisable`.

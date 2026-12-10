@@ -112,7 +112,7 @@ which runs against your project.
 
 | Skill | What it does | |
 | --- | --- | :---: |
-| `unity-csharp` | C# for the project's real version: Unity 6 renames both ways, legacy Input vs Input System, Cinemachine 2/3, missing packages, fake-null `?.`, `new` MonoBehaviour, per-frame GetComponent/Find | ✅ |
+| `unity-csharp` | C# for the project's real version: Unity 6 renames both ways, legacy Input vs Input System, Cinemachine 2/3, missing packages, fake-null `?.`, `new` MonoBehaviour, per-frame GetComponent/Find, fields renamed without `FormerlySerializedAs` that lose prefab and scene values | ✅ |
 | `unity-project-hygiene` | Missing/orphan `.meta`, duplicate GUIDs, binary scenes, serialization mode, tracked `Library/` | ✅ |
 | `unity-asmdef-graph` | Assembly graph (Mermaid/Graphviz) + cycles, Editor-only references from player code, unguarded `UnityEditor` | ✅ |
 | `unity-addressables-audit` | Assets copied into several bundles or into player and bundle, load keys in code that match no address, deleted entries, local/remote path mix-ups | ✅ |
