@@ -51,6 +51,8 @@ The script does not change the scene. It switches to Object mode if needed.
 **Godot 4**
 - Drop the `.glb` into the project; Godot imports it as a scene. Double-click it for the
   Advanced Import Settings (physics colliders, LODs, animation loops, material extraction).
+- For collision, use the `blender-collision-from-mesh` skill if it is available: it builds box
+  or convex colliders named for each engine (`UCX_`/`UBX_` for Unreal and Unity too).
 - Name suffixes in Blender create colliders automatically on import: `-col` (static body +
   collider), `-colonly` (collider only), `-convcolonly`, `-rigid`, `-navmesh`, `-noimp`.
 - Godot can also import `.blend` files directly when the Blender path is set in Editor
