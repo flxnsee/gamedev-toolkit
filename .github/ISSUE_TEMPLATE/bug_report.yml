@@ -1,0 +1,59 @@
+name: Bug in a checker or skill
+description: A script crashed, flagged something that is fine, or missed a real problem.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this! A small example project or file that shows
+        the problem makes a fix much faster.
+  - type: input
+    id: skill
+    attributes:
+      label: Skill or script
+      description: Which skill or script is involved?
+      placeholder: godot-project-lint / lint_project.py
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      options:
+        - Godot
+        - Unity
+        - Unreal Engine
+        - Blender
+        - Roblox
+        - Engine-agnostic (core)
+    validations:
+      required: true
+  - type: input
+    id: engine-version
+    attributes:
+      label: Engine version
+      placeholder: "Godot 4.4.1, Unity 6000.0.32f1, Blender 4.2 LTS…"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: The command you ran and its output. Paste text rather than screenshots.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Smallest file or project that shows it
+      description: Paste a snippet, or link a gist or repo. Remove anything private first.
+  - type: input
+    id: environment
+    attributes:
+      label: OS, Python version and agent
+      placeholder: "Windows 11, Python 3.12, Claude Code"

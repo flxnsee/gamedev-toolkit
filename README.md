@@ -311,14 +311,37 @@ wrong fixes fail) without spending tokens.
 - [ ] `game-save-system`, `game-input-remapping`
 - [ ] Bevy, Defold, Phaser, MonoGame plugins
 
-Ideas and requests: [open an issue](https://github.com/flxnsee/gamedev-toolkit/issues). Skills
-that help most people come first.
+Ideas and requests: [request a skill or engine](https://github.com/flxnsee/gamedev-toolkit/issues/new?template=skill_request.yml),
+or talk it through in [Discussions](https://github.com/flxnsee/gamedev-toolkit/discussions).
+Skills that help most people come first, and any item above is open for a contributor to pick up.
 
 ## 🤝 Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: **one skill = one focused job**, a
-description that says *what and when*, and a script with fixture tests whenever the check can
-be automated.
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-3fb950?style=flat-square)](CONTRIBUTING.md)
+[![good first issues](https://img.shields.io/github/issues/flxnsee/gamedev-toolkit/good%20first%20issue?style=flat-square&label=good%20first%20issues&color=7057ff)](https://github.com/flxnsee/gamedev-toolkit/labels/good%20first%20issue)
+[![discussions](https://img.shields.io/github/discussions/flxnsee/gamedev-toolkit?style=flat-square&color=8957e5)](https://github.com/flxnsee/gamedev-toolkit/discussions)
+
+You don't need to write a whole skill to help. The most useful contributions are often small:
+
+- 🐛 **Found an engine fact that's wrong for your version?**
+  [Report it](https://github.com/flxnsee/gamedev-toolkit/issues/new?template=engine_fact.yml):
+  agents repeat whatever a skill says, so these fixes matter most.
+- 🧪 **A checker missed something or flagged a false positive?** A small file that shows it
+  makes a great [bug report](https://github.com/flxnsee/gamedev-toolkit/issues/new?template=bug_report.yml),
+  and turning it into a test fixture makes a great first PR.
+- 🌱 **Want to write code?** Start with a
+  [good first issue](https://github.com/flxnsee/gamedev-toolkit/labels/good%20first%20issue).
+  No dependencies to install: clone, then run `python -m unittest discover tests`.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the details. The short version: **one skill = one
+focused job**, a description that says *what and when*, and a script with fixture tests
+whenever the check can be automated. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+**Thanks to everyone who has contributed:**
+
+<a href="https://github.com/flxnsee/gamedev-toolkit/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=flxnsee/gamedev-toolkit" alt="Contributors">
+</a>
 
 <br>
 
