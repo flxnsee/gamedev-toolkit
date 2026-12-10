@@ -4,7 +4,11 @@ All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); each plugin carries its own version in
 `plugin.json`.
 
-## [Unreleased]
+## [0.8.0] - 2026-12-10
+
+Collision meshes from Blender, named so Unreal, Unity and Godot import them as colliders, and a
+Unity check for serialized fields renamed without `[FormerlySerializedAs]`.
+blender moves to 0.2.0 and unity to 0.5.0; the other plugins are unchanged.
 
 ### Added
 - **blender** 0.2.0: `blender-collision-from-mesh` with `make_colliders.py` (#52). Makes collision
@@ -21,7 +25,7 @@ All notable changes to this project are documented here. Versions follow
 - The `blender-smoke` CI job builds colliders of every shape for each engine on a fixture scene,
   exports them with `export_for_engine.py`, and checks the collider names in the `.fbx` and
   `.glb` files.
-- **unity**: `unity_csharp_lint.py` reads the project's text scenes, prefabs and `.asset` files and
+- **unity** 0.5.0: `unity_csharp_lint.py` reads the project's text scenes, prefabs and `.asset` files and
   reports `renamed-serialized-field` (warning) when they store a value under a field name the
   script no longer declares, such as a field renamed without `[FormerlySerializedAs]`. Unity then
   loads the default and the saved values are lost. The message names the assets and the likely
