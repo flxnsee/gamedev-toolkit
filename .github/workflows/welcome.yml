@@ -17,11 +17,11 @@ jobs:
     steps:
       - uses: actions/first-interaction@v3
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          issue-message: |
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          issue_message: |
             Thanks for opening your first issue here! 🎮 A maintainer will reply soon.
             If it's about an engine fact, a link to the docs for your engine version helps a lot.
-          pr-message: |
+          pr_message: |
             Thanks for your first pull request! 🎉 CI runs the validator and tests on Linux,
             Windows and macOS; if something fails and the log isn't clear, just ask here.
             See [CONTRIBUTING.md](https://github.com/flxnsee/gamedev-toolkit/blob/main/CONTRIBUTING.md) for the checklist.
