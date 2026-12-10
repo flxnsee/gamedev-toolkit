@@ -59,7 +59,7 @@ jobs:
             | tar -xJ -C ~/blender --strip-components=1
       - name: Blender version
         run: ~/blender/blender --version | head -1
-      - name: Blender smoke test (audit + export for every engine)
+      - name: Blender smoke test (audit, export for every engine, colliders)
         run: BLENDER="$HOME/blender/blender" python3 -m unittest tests.test_blender -v
 
   godot-smoke:
