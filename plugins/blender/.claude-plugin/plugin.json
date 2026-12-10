@@ -1,7 +1,7 @@
 {
   "name": "blender",
-  "version": "0.1.1",
-  "description": "Blender skills: game-readiness scene audit and one-command export to Godot, Unity or Unreal.",
+  "version": "0.2.0",
+  "description": "Blender skills: game-readiness scene audit, collision meshes named for each engine, and one-command export to Godot, Unity or Unreal.",
   "author": {
     "name": "flxnsee",
     "url": "https://github.com/flxnsee"
@@ -14,6 +14,7 @@
     "bpy",
     "gltf",
     "fbx",
+    "collision",
     "3d"
   ],
   "homepage": "https://github.com/flxnsee/gamedev-toolkit",

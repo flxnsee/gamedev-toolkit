@@ -7,6 +7,20 @@ All notable changes to this project are documented here. Versions follow
 ## [Unreleased]
 
 ### Added
+- **blender** 0.2.0: `blender-collision-from-mesh` with `make_colliders.py` (#52). Makes collision
+  meshes for render meshes and names them so the engine's importer turns them into colliders:
+  `UBX_<Mesh>_00` / `UCX_<Mesh>_00` for Unreal and Unity, `<Mesh>-convcolonly` for Godot. Shapes:
+  an axis-aligned `box`, one `convex` hull reduced to at most 64 vertices (128 max, under
+  PhysX's 255-polygon limit), or `parts`, one hull per loose part or vertex group for concave
+  props. Colliders are built from the evaluated mesh, parented to it with no offset, wireframe
+  and hidden from renders; the render meshes are not changed. Warns about mesh names the FBX
+  importer rewrites, pads flat boxes, skips meshes that already have colliders unless
+  `--replace`, and reports every hull's vertex and triangle counts and convexity as JSON. Unity
+  gets `CollisionImportPostprocessor.cs`, which turns `UBX_`/`UCX_` children into a
+  `BoxCollider` or a convex `MeshCollider` on import.
+- The `blender-smoke` CI job builds colliders of every shape for each engine on a fixture scene,
+  exports them with `export_for_engine.py`, and checks the collider names in the `.fbx` and
+  `.glb` files.
 - **unity**: `unity_csharp_lint.py` reads the project's text scenes, prefabs and `.asset` files and
   reports `renamed-serialized-field` (warning) when they store a value under a field name the
   script no longer declares, such as a field renamed without `[FormerlySerializedAs]`. Unity then
