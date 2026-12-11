@@ -60,6 +60,30 @@ class GodotLintTest(unittest.TestCase):
                            ("gd3-move-and-slide", 17), ("gd3-yield", 18), ("gd3-rect", 20)]:
             self.assertTrue(self.has(code, "scripts/player.gd", line), f"{code} at line {line}")
 
+    def test_godot3_class_renames_report_exact_replacements(self):
+        expected = [
+            (1, "KinematicBody2D", "CharacterBody2D"),
+            (31, "Sprite", "Sprite2D"),
+            (32, "AnimatedSprite", "AnimatedSprite2D"),
+            (33, "ViewportContainer", "SubViewportContainer"),
+            (34, "Listener", "AudioListener3D"),
+            (35, "Listener2D", "AudioListener2D"),
+            (36, "NavigationMeshInstance", "NavigationRegion3D"),
+            (37, "NavigationPolygonInstance", "NavigationRegion2D"),
+            (38, "VisibilityEnabler2D", "VisibleOnScreenEnabler2D"),
+            (39, "SoftBody", "SoftBody3D"),
+            (40, "VehicleBody", "VehicleBody3D"),
+            (41, "ARVRController", "XRController3D"),
+        ]
+        findings = [
+            (f["line"], f["message"]) for f in self.rep["findings"]
+            if f["code"] == "gd3-class" and f["file"] == "scripts/player.gd"
+        ]
+        self.assertEqual(findings, [
+            (line, f"`{old}` is a Godot 3 class. Godot 4 name: `{new}`.")
+            for line, old, new in expected
+        ])
+
     def test_reports_every_renamed_function_on_a_line(self):
         funcs = [l for c, f, l in self.found if c == "gd3-func" and f == "scripts/player.gd"]
         self.assertEqual(funcs, [19, 19])
