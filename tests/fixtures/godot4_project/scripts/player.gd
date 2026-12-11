@@ -27,3 +27,18 @@ func color_examples():
 	print(color.r, color.lightened(0.2))
 	print("Color.red", "Color.cornflower") # Color.white
 	print(Color.redness, palette.Color.red, palette . Color.red, Color.red())
+
+func legacy_classes(node: Node) -> Sprite:
+	var animation = AnimatedSprite.new()
+	var viewport_container: ViewportContainer
+	var listener_3d = node as Listener
+	var listener_2d: Listener2D
+	var mesh_region: NavigationMeshInstance
+	var polygon_region: NavigationPolygonInstance
+	var enabler: VisibilityEnabler2D
+	var is_soft_body = node is SoftBody
+	var vehicle: VehicleBody
+	var controller: ARVRController
+	# extends Sprite; AnimatedSprite.new()
+	print("extends Sprite", $Sprite, Sprite2D.new(), AnimatedSprite2D.new())
+	return null

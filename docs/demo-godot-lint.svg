@@ -6,7 +6,7 @@
 <g font-family="Consolas, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" xml:space="preserve">
 <text x="22" y="58"><tspan fill="#3fb950">$ </tspan><tspan fill="#c9d1d9">python godot_lint.py tests/fixtures/godot4_project</tspan></text>
 <text x="22" y="79"><tspan fill="#c9d1d9">Godot 4 project: 2 scripts, 1 scenes, 0 resources, 10 res:// references checked</tspan></text>
-<text x="22" y="100"><tspan fill="#f85149">20 errors</tspan><tspan fill="#c9d1d9">, </tspan><tspan fill="#d29922">1 warnings</tspan><tspan fill="#c9d1d9">, 0 info</tspan></text>
+<text x="22" y="100"><tspan fill="#f85149">31 errors</tspan><tspan fill="#c9d1d9">, </tspan><tspan fill="#d29922">1 warnings</tspan><tspan fill="#c9d1d9">, 0 info</tspan></text>
 <text x="37.66" y="121"><tspan fill="#f85149">[error] </tspan><tspan fill="#79c0ff">scenes/main.tscn:4</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">path-case</tspan><tspan fill="#c9d1d9">: </tspan><tspan fill="#c9d1d9">res://art/hero.png differs in letter case from res://Art/hero.png. Work…</tspan></text>
 <text x="37.66" y="142"><tspan fill="#f85149">[error] </tspan><tspan fill="#79c0ff">scenes/main.tscn:6</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">missing-resource</tspan><tspan fill="#c9d1d9">: </tspan><tspan fill="#c9d1d9">res://Art/gone.png does not exist.</tspan></text>
 <text x="37.66" y="163"><tspan fill="#f85149">[error] </tspan><tspan fill="#79c0ff">scripts/player.gd:1</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">gd3-class</tspan><tspan fill="#c9d1d9">: </tspan><tspan fill="#c9d1d9">`KinematicBody2D` is a Godot 3 class. Godot 4 name: `CharacterBody2D`.</tspan></text>
@@ -15,6 +15,6 @@
 <text x="37.66" y="226"><tspan fill="#f85149">[error] </tspan><tspan fill="#79c0ff">scripts/player.gd:17</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">gd3-move-and-slide</tspan><tspan fill="#c9d1d9">: </tspan><tspan fill="#c9d1d9">Godot 4 `move_and_slide()` takes no arguments: set the `velo…</tspan></text>
 <text x="37.66" y="247"><tspan fill="#f85149">[error] </tspan><tspan fill="#79c0ff">scripts/player.gd:18</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">gd3-yield</tspan><tspan fill="#c9d1d9">: </tspan><tspan fill="#c9d1d9">`yield()` was removed. Use `await obj.signal_name` or `await get_tree…</tspan></text>
 <text x="37.66" y="268"><tspan fill="#d29922">[warning] </tspan><tspan fill="#79c0ff">scenes/main.tscn:5</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">stale-path</tspan><tspan fill="#c9d1d9">: </tspan><tspan fill="#c9d1d9">res://Art/old_name.png does not exist, but uid://bmoved000000a is kn…</tspan></text>
-<text x="37.66" y="289"><tspan fill="#8b949e">… 13 more</tspan></text>
+<text x="37.66" y="289"><tspan fill="#8b949e">… 24 more</tspan></text>
 </g>
 </svg>

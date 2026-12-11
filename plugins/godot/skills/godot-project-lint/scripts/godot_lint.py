@@ -196,6 +196,11 @@ CLASS_RENAMES = {
     "YSort": "Node2D (y_sort_enabled = true)", "Navigation2D": "NavigationServer2D / NavigationRegion2D",
     "TextureRect": None, "ToolButton": "Button (flat = true)", "Path": "Path3D", "PathFollow": "PathFollow3D",
     "GIProbe": "VoxelGI", "BakedLightmap": "LightmapGI", "ARVROrigin": "XROrigin3D", "ARVRCamera": "XRCamera3D",
+    "Sprite": "Sprite2D", "AnimatedSprite": "AnimatedSprite2D", "ViewportContainer": "SubViewportContainer",
+    "Listener": "AudioListener3D", "Listener2D": "AudioListener2D",
+    "NavigationMeshInstance": "NavigationRegion3D", "NavigationPolygonInstance": "NavigationRegion2D",
+    "VisibilityEnabler2D": "VisibleOnScreenEnabler2D", "SoftBody": "SoftBody3D", "VehicleBody": "VehicleBody3D",
+    "ARVRController": "XRController3D",
 }
 CLASS_RENAMES = {k: v for k, v in CLASS_RENAMES.items() if v}
 _cls = "|".join(sorted(CLASS_RENAMES, key=len, reverse=True))
