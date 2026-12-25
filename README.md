@@ -154,6 +154,10 @@ and fails if they no longer match what the tools print.
 </p>
 
 <p align="center">
+  <img src="docs/demo-unity-csharp.svg" alt="unity-csharp finds incompatible package and input APIs, broken MonoBehaviour creation, renamed serialized fields, physics in Update, per-frame costs and destroyed-object null checks" width="920">
+</p>
+
+<p align="center">
   <img src="docs/demo-roblox-lint.svg" alt="roblox-luau-lint finds a LocalScript that never runs, LocalPlayer used on the server, a data store used on the client, a loop that never yields and deprecated APIs" width="920">
 </p>
 
