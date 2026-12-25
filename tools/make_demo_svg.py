@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render real checker output on the test fixtures as terminal-style SVGs for the README.
 
-  python tools/make_demo_svg.py      # writes docs/demo-godot-lint.svg, demo-unity-asmdef.svg, demo-roblox-lint.svg
+  python tools/make_demo_svg.py      # writes docs/demo-*.svg
 
 Every line comes from the checker's actual report. If a picked finding disappears, the
 script fails instead of drawing something the tool no longer prints. CI regenerates the
@@ -125,6 +125,32 @@ def unity_demo():
             "an Editor-only reference and a cyclic reference in a Unity project", rows)
 
 
+def unity_csharp_demo():
+    lint = load("plugins/unity/skills/unity-csharp/scripts/unity_csharp_lint.py", "unity_csharp_lint")
+    rep = lint.lint_project(FIX / "unity_csharp_project")
+    s = rep["summary"]
+    rows = [
+        [("prompt", "$ "), ("text", "python unity_csharp_lint.py tests/fixtures/unity_csharp_project")],
+        [("text", f"Unity {rep['unity_version']}, input: {rep['input_handling']}, "
+                  f"{rep['packages']} packages, {rep['scripts_scanned']} scripts")],
+        [("error", f"{s['error']} errors"), ("text", ", "), ("warning", f"{s['warning']} warnings"),
+         ("text", f", {s['info']} info")],
+    ]
+    rows += finding_rows(rep["findings"], [
+        ("package-version", "Assets/Scripts/Enemy.cs", 1),
+        ("legacy-input", "Assets/Scripts/PlayerController.cs", 12),
+        ("new-monobehaviour", "Assets/Scripts/PlayerController.cs", 27),
+        ("renamed-serialized-field", "Assets/Scripts/Data/LootTable.cs", 7),
+        ("physics-in-update", "Assets/Scripts/PlayerController.cs", 13),
+        ("get-component-per-frame", "Assets/Scripts/PlayerController.cs", 14),
+        ("unity-null-check", "Assets/Scripts/PlayerController.cs", 24),
+        ("alloc-per-frame", "Assets/Scripts/PlayerController.cs", 18),
+    ], "file", shorten=True)
+    return ("docs/demo-unity-csharp.svg", "unity-csharp · gamedev-toolkit",
+            "unity_csharp_lint output: incompatible package and input APIs, broken MonoBehaviour creation, "
+            "renamed serialized fields, physics in Update, per-frame costs and destroyed-object null checks", rows)
+
+
 def roblox_demo():
     lint = load("plugins/roblox/skills/roblox-luau-lint/scripts/luau_lint.py", "luau_lint")
     rep = lint.check(FIX / "roblox_project")
@@ -180,7 +206,7 @@ def render(out_rel: str, title: str, aria: str, rows: list[list[tuple[str, str]]
 
 
 def main() -> int:
-    for demo in (godot_demo, unity_demo, roblox_demo):
+    for demo in (godot_demo, unity_demo, unity_csharp_demo, roblox_demo):
         print(render(*demo()))
     return 0
 
