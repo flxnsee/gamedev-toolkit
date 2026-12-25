@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="496" viewBox="0 0 920 496" role="img" aria-label="unity_csharp_lint output: incompatible package and input APIs, broken MonoBehaviour creation, renamed serialized fields, physics in Update, per-frame costs and destroyed-object null checks">
+<rect x="0.5" y="0.5" width="919" height="495" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M10.5 0.5h899a10 10 0 0 1 10 10v24h-919v-24a10 10 0 0 1 10-10z" fill="#161b22"/>
+<circle cx="22" cy="18" r="6" fill="#ff5f57"/><circle cx="42" cy="18" r="6" fill="#febc2e"/><circle cx="62" cy="18" r="6" fill="#28c840"/>
+<text x="460.0" y="22" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">unity-csharp · gamedev-toolkit</text>
+<g font-family="Consolas, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" xml:space="preserve">
+<text x="22" y="58"><tspan fill="#3fb950">$ </tspan><tspan fill="#c9d1d9">python unity_csharp_lint.py tests/fixtures/unity_csharp_project</tspan></text>
+<text x="22" y="79"><tspan fill="#c9d1d9">Unity 6000.0.58f1, input: Input System Package (New), 5 packages, 9 scripts</tspan></text>
+<text x="22" y="100"><tspan fill="#f85149">4 errors</tspan><tspan fill="#c9d1d9">, </tspan><tspan fill="#d29922">15 warnings</tspan><tspan fill="#c9d1d9">, 4 info</tspan></text>
+<text x="37.66" y="121"><tspan fill="#f85149">[error] </tspan><tspan fill="#79c0ff">Assets/Scripts/Enemy.cs:1</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">package-version</tspan></text>
+<text x="68.98" y="142"><tspan fill="#c9d1d9">`using Cinemachine;` doesn&#x27;t exist in com.unity.cinemachine 3.1.4.</tspan></text>
+<text x="37.66" y="163"><tspan fill="#f85149">[error] </tspan><tspan fill="#79c0ff">Assets/Scripts/PlayerController.cs:12</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">legacy-input</tspan></text>
+<text x="68.98" y="184"><tspan fill="#c9d1d9">UnityEngine.Input with Active Input Handling = Input System Package (New): this throws InvalidOperationEx…</tspan></text>
+<text x="37.66" y="205"><tspan fill="#f85149">[error] </tspan><tspan fill="#79c0ff">Assets/Scripts/PlayerController.cs:27</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">new-monobehaviour</tspan></text>
+<text x="68.98" y="226"><tspan fill="#c9d1d9">`new Health()` creates a broken MonoBehaviour (Unity logs a warning and it never runs).</tspan></text>
+<text x="37.66" y="247"><tspan fill="#d29922">[warning] </tspan><tspan fill="#79c0ff">Assets/Scripts/Data/LootTable.cs:7</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">renamed-serialized-field</tspan></text>
+<text x="68.98" y="268"><tspan fill="#c9d1d9">`dropChance` is saved in 1 asset (Assets/Data/Goblin.asset:16), but LootTable has no serialized field nam…</tspan></text>
+<text x="37.66" y="289"><tspan fill="#d29922">[warning] </tspan><tspan fill="#79c0ff">Assets/Scripts/PlayerController.cs:13</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">physics-in-update</tspan></text>
+<text x="68.98" y="310"><tspan fill="#c9d1d9">Continuous physics in Update(): forces and MovePosition belong in FixedUpdate().</tspan></text>
+<text x="37.66" y="331"><tspan fill="#d29922">[warning] </tspan><tspan fill="#79c0ff">Assets/Scripts/PlayerController.cs:14</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">get-component-per-frame</tspan></text>
+<text x="68.98" y="352"><tspan fill="#c9d1d9">GetComponent in Update() runs every frame.</tspan></text>
+<text x="37.66" y="373"><tspan fill="#d29922">[warning] </tspan><tspan fill="#79c0ff">Assets/Scripts/PlayerController.cs:24</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">unity-null-check</tspan></text>
+<text x="68.98" y="394"><tspan fill="#c9d1d9">`?.` on a UnityEngine.Object skips Unity&#x27;s null check, so a destroyed object counts as not null.</tspan></text>
+<text x="37.66" y="415"><tspan fill="#8b949e">[info] </tspan><tspan fill="#79c0ff">Assets/Scripts/PlayerController.cs:18</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#d2a8ff">alloc-per-frame</tspan></text>
+<text x="68.98" y="436"><tspan fill="#c9d1d9">Allocates on every call in Update() (GC spikes).</tspan></text>
+<text x="37.66" y="457"><tspan fill="#8b949e">… 15 more</tspan></text>
+</g>
+</svg>
